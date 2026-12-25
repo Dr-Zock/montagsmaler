@@ -153,6 +153,19 @@ function beep(f, len, delay = 0) {
     o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
   } catch {}
 }
+// Wecker bei abgelaufener Zeit: vier Salven zu je vier schrillen Tönen, gut zwei Sekunden
+function alarm(ctx = audio) {
+  if (!S.sound || !ctx) return;
+  try {
+    const out = ctx.createGain(); out.gain.value = .8; out.connect(ctx.destination);
+    for (let i = 0; i < 16; i++) {
+      const t = ctx.currentTime + .02 + Math.floor(i / 4) * .55 + (i % 4) * .1, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "square"; o.frequency.value = i % 2 ? 2500 : 2000;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .005); g.gain.setValueAtTime(1, t + .065); g.gain.linearRampToValueAtTime(0, t + .08);
+      o.connect(g).connect(out); o.start(t); o.stop(t + .09);
+    }
+  } catch {}
+}
 const wake = on => { try { if (on) navigator.wakeLock?.request("screen").then(l => { if (S.screen === "play") lock = l; else l.release(); }).catch(() => {}); else { lock?.release(); lock = null; } } catch {} };
 
 // ---------- Uhr ----------
@@ -165,7 +178,7 @@ function tick() {
   const s = Math.ceil(S.left);
   if (s !== lastSec) { lastSec = s; if (s > 0 && s <= 10) beep(s <= 3 ? 880 : 620, .12); save(); }
   paintTime();
-  if (S.left <= 0) { [0, .22, .44].forEach(d => beep(330, .35, d)); finishTurn(); }
+  if (S.left <= 0) { alarm(); finishTurn(); }
 }
 const stop = () => { clearInterval(ticker); ticker = 0; wake(false); };
 function paintTime() {
@@ -239,7 +252,7 @@ setup: () => sheet(`<div class="hero"><div><h1 tabindex="-1">Montags&shy;maler</
 ${S.teams.length < 6 ? `<button type="button" data-a="add">Team hinzufügen</button>` : ""}</fieldset>
 <fieldset><legend>Schwierigkeit</legend><div class="row">${Object.keys(LEVEL).map(l => `<label class="chip" for="lv${l}"><input type="checkbox" id="lv${l}" data-lv="${l}" ${S.levels.includes(l) ? "checked" : ""}>${LEVEL[l]}</label>`).join("")}</div>
 <p class="soft" id="cnt" style="margin:10px 0 22px" aria-live="polite"></p>
-<label class="chip" for="snd"><input type="checkbox" id="snd" ${S.sound ? "checked" : ""}>Ton in den letzten 10 Sekunden</label></fieldset>
+<label class="chip" for="snd"><input type="checkbox" id="snd" ${S.sound ? "checked" : ""}>Ton und Alarm</label></fieldset>
 </div><div class="foot"><button class="go" id="start">Spiel starten</button></div></form>
 <p class="credit">Begriffe ausgewählt und geprüft mit <a href="https://github.com/hdaSprachtechnologie/odenet">OdeNet</a>, <a href="https://github.com/gambolputty/german-nouns">german-nouns</a> (aus Wiktionary) und <a href="https://github.com/rspeer/wordfreq">wordfreq</a>. Wortliste unter <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de">CC BY-SA 4.0</a>.</p>`),
 hand: () => { const t = nextTeam(); return sheet(`<div class="mid"><p class="hand" style="font-size:28px">Runde ${nextRound()} von ${S.rounds}</p><h2 class="tname" tabindex="-1">${esc(S.teams[t])}</h2>${FLIP}
